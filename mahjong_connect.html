@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>클래식 사천성 // 마작 짝패맞추기</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@500;700;900&family=Noto+Serif+KR:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background-color: #0f172a;
+            background-image: linear-gradient(to bottom, rgba(10, 18, 28, 0.58), rgba(15, 28, 36, 0.72)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80');
+            background-size: cover; background-position: center; background-attachment: fixed;
+            color: #fefce8; font-family: 'Noto Sans KR', sans-serif; margin: 0; padding: 0;
+            min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow-x: hidden;
+        }
+        .pixel-font { font-family: 'Press Start 2P', monospace; }
+        .mahjong-table { background: rgba(15, 35, 28, 0.42); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); border: 4px solid #78350f; box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.5), 0 14px 34px rgba(0, 0, 0, 0.7); }
+        canvas { display: block; touch-action: manipulation; cursor: pointer; }
+        .retro-btn { background: linear-gradient(180deg, #fef3c7 0%, #f59e0b 100%); border: 2px solid #78350f; color: #451a03; box-shadow: 0 3px 0 #451a03; transition: transform 0.08s ease, filter 0.1s ease; cursor: pointer; }
+        .retro-btn:hover:not(:disabled) { filter: brightness(1.06); }
+        .retro-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 #451a03; }
+        .retro-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .retro-btn-dark { background: linear-gradient(180deg, #3f3f46 0%, #18181b 100%); border: 2px solid #a1a1aa; color: #f4f4f5; box-shadow: 0 3px 0 #09090b; }
+        .retro-btn-green { background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%); border: 2px solid #052e16; color: #052e16; box-shadow: 0 4px 0 #052e16; }
+        .retro-btn-green:active { transform: translateY(4px); box-shadow: 0 0 0 #052e16; }
+    </style>
+</head>
+<body class="p-2 sm:p-4">
+    <header class="w-full max-w-[860px] bg-amber-950/90 border-2 border-amber-700 rounded-xl px-3 py-2 sm:px-5 sm:py-3 flex flex-wrap justify-between items-center gap-2 shadow-lg">
+        <div class="flex items-center gap-2.5 sm:gap-4">
+            <a href="index.html" class="retro-btn px-2.5 py-1.5 rounded-lg text-xs font-black">🏠 메뉴</a>
+            <div class="flex flex-col"><span class="text-[10px] text-amber-300 font-bold">STAGE</span><span id="stageDisplay" class="pixel-font text-xs sm:text-sm text-white">01</span></div>
+            <div class="h-6 w-[1px] bg-amber-800"></div>
+            <div class="flex flex-col"><span class="text-[10px] text-amber-300 font-bold">남은 패</span><span id="tilesLeftDisplay" class="pixel-font text-xs sm:text-sm text-emerald-300">00</span></div>
+            <div class="h-6 w-[1px] bg-amber-800"></div>
+            <div class="flex flex-col"><span class="text-[10px] text-amber-300 font-bold">SCORE</span><span id="scoreDisplay" class="pixel-font text-xs sm:text-sm text-amber-200">00000</span></div>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <button id="bgmToggleBtn" class="retro-btn retro-btn-dark px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1"><span>🎵</span><span class="hidden sm:inline">배경음</span><span id="bgmStatusText" class="text-emerald-400">ON</span></button>
+            <button id="sfxToggleBtn" class="retro-btn retro-btn-dark px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1"><span>🔊</span><span class="hidden sm:inline">효과음</span><span id="sfxStatusText" class="text-emerald-400">ON</span></button>
+            <button id="restartBtn" class="retro-btn px-2.5 py-1.5 rounded-lg text-xs font-bold">🔄 난이도/새게임</button>
+        </div>
+    </header>
+    <main id="boardContainer" class="mahjong-table w-full max-w-[860px] flex-1 my-2 sm:my-3 rounded-2xl relative flex items-center justify-center overflow-hidden min-h-[360px]">
+        <canvas id="gameCanvas"></canvas>
+        <div id="toastBanner" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 bg-black/85 border border-amber-400 text-amber-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold opacity-0 transition-opacity duration-300 z-20 whitespace-nowrap">메시지</div>
+        <div id="overlayModal" class="absolute inset-0 bg-black/80 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center z-30">
+            <div class="bg-amber-950 border-4 border-amber-600 rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl">
+                <p id="modalSubTitle" class="pixel-font text-[10px] sm:text-xs text-emerald-400 mb-1.5">CLASSIC SHISEN-SHO</p>
+                <h1 id="modalTitle" class="text-2xl sm:text-3xl font-black text-amber-100 mb-2.5 tracking-tight">클래식 사천성 마작</h1>
+                <p id="modalDesc" class="text-xs sm:text-sm text-amber-200/90 leading-relaxed mb-4">같은 모양의 마작패 두 개를 선택해 연결하세요!<br>• 연결선은 <strong class="text-amber-300">최대 2번</strong>까지 꺾일 수 있습니다.<br>• 위에 다른 패가 쌓여 있는 <strong class="text-amber-300">아래층 패</strong>는 위층을 먼저 치워야 열립니다.</p>
+                <div id="difficultyBox" class="mb-4">
+                    <p class="text-[11px] font-bold text-amber-300 mb-2">난이도 선택 (5단계)</p>
+                    <div class="grid grid-cols-5 gap-1.5" id="diffGroup">
+                        <button type="button" data-diff="0" class="mj-diff-btn py-2 rounded-lg text-xs font-black border transition-all bg-amber-500 text-amber-950 border-amber-300 shadow">초급</button>
+                        <button type="button" data-diff="1" class="mj-diff-btn py-2 rounded-lg text-xs font-bold border transition-all bg-amber-900/70 text-amber-200 border-amber-700 hover:bg-amber-800">하</button>
+                        <button type="button" data-diff="2" class="mj-diff-btn py-2 rounded-lg text-xs font-bold border transition-all bg-amber-900/70 text-amber-200 border-amber-700 hover:bg-amber-800">중</button>
+                        <button type="button" data-diff="3" class="mj-diff-btn py-2 rounded-lg text-xs font-bold border transition-all bg-amber-900/70 text-amber-200 border-amber-700 hover:bg-amber-800">상</button>
+                        <button type="button" data-diff="4" class="mj-diff-btn py-2 rounded-lg text-xs font-bold border transition-all bg-amber-900/70 text-amber-200 border-amber-700 hover:bg-amber-800">특</button>
+                    </div>
+                    <p id="diffHintText" class="text-[11px] text-emerald-300 mt-1.5">초급: 단층(1층) 48타일 · 아이템 각 5개</p>
+                </div>
+                <button id="modalActionBtn" class="retro-btn retro-btn-green w-full py-3.5 rounded-xl text-base sm:text-lg font-black tracking-wide">게임 시작하기 ▶</button>
+            </div>
+        </div>
+    </main>
+    <footer class="w-full max-w-[860px] bg-amber-950/90 border-2 border-amber-700 rounded-xl px-3 py-2 sm:px-5 sm:py-2.5 flex flex-wrap justify-between items-center gap-2 shadow-lg">
+        <div class="text-[11px] sm:text-xs text-amber-200/80 hidden md:block">💡 <span class="text-amber-300 font-bold">TIP:</span> 위층에 쌓인 패와 1층 외곽 패끼리도 높이 차이 없이 연결됩니다!</div>
+        <div class="w-full md:w-auto flex items-center justify-center gap-2 sm:gap-3">
+            <button id="hintBtn" class="retro-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5"><span>🔍 힌트</span><span id="hintCount" class="bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded text-xs">5</span></button>
+            <button id="shuffleBtn" class="retro-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5"><span>🔀 패 섞기</span><span id="shuffleCount" class="bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded text-xs">5</span></button>
+            <button id="undoBtn" class="retro-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5"><span>↩️ 되돌리기</span><span id="undoCount" class="bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded text-xs">5</span></button>
+        </div>
+    </footer>
+    <script>
+        class RetroMahjongAudio {
+            constructor() { this.ctx = null; this.bgmEnabled = true; this.sfxEnabled = true; this.bgmTimer = null; this.noteIndex = 0; this.melody = [329.63,392.00,440.00,523.25,440.00,392.00,329.63,293.66,261.63,293.66,329.63,392.00,329.63,0,293.66,0,329.63,440.00,523.25,587.33,523.25,440.00,392.00,329.63,293.66,329.63,261.63,220.00,261.63,0,0,0]; }
+            unlock() { if (!this.ctx) { const AudioCtx = window.AudioContext || window.webkitAudioContext; this.ctx = new AudioCtx(); } if (this.ctx.state === 'suspended') this.ctx.resume(); }
+            startBGM() { this.stopBGM(); if (!this.bgmEnabled) return; this.bgmTimer = setInterval(() => { if (!this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return; const freq = this.melody[this.noteIndex % this.melody.length]; this.noteIndex++; if (freq > 0) this.playTone(freq, 'triangle', 0.26, 0.045); }, 320); }
+            stopBGM() { if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; } }
+            toggleBGM() { this.bgmEnabled = !this.bgmEnabled; if (this.bgmEnabled) { this.unlock(); this.startBGM(); } else { this.stopBGM(); } return this.bgmEnabled; }
+            toggleSFX() { this.sfxEnabled = !this.sfxEnabled; return this.sfxEnabled; }
+            playTone(freq, type, duration, vol = 0.1, endFreq = null) { if (!this.ctx) return; try { const now = this.ctx.currentTime; const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain(); osc.type = type; osc.frequency.setValueAtTime(freq, now); if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration); gain.gain.setValueAtTime(vol, now); gain.gain.exponentialRampToValueAtTime(0.001, now + duration); osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + duration); } catch (e) {} }
+            sfxSelect() { if (this.sfxEnabled) { this.unlock(); this.playTone(620, 'square', 0.06, 0.08); } }
+            sfxBlocked() { if (this.sfxEnabled) { this.unlock(); this.playTone(160, 'sawtooth', 0.09, 0.08, 120); } }
+            sfxMatch() { if (!this.sfxEnabled) return; this.unlock(); this.playTone(523.25, 'square', 0.08, 0.09); setTimeout(() => this.playTone(659.25, 'square', 0.08, 0.09), 55); setTimeout(() => this.playTone(783.99, 'square', 0.12, 0.09), 110); }
+            sfxMismatch() { if (this.sfxEnabled) { this.unlock(); this.playTone(260, 'triangle', 0.1, 0.09, 190); } }
+            sfxItem() { if (!this.sfxEnabled) return; this.unlock(); [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.08, 0.08), i * 45)); }
+            sfxStageClear() { if (!this.sfxEnabled) return; this.unlock(); [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.14, 0.1), i * 105)); }
+        }
+        const MAHJONG_TYPES = [
+            { id: 'm1', cat: 'man', val: 1, label: '一', sub: '萬', color: '#dc2626' }, { id: 'm2', cat: 'man', val: 2, label: '二', sub: '萬', color: '#dc2626' }, { id: 'm3', cat: 'man', val: 3, label: '三', sub: '萬', color: '#dc2626' },
+            { id: 'm4', cat: 'man', val: 4, label: '四', sub: '萬', color: '#dc2626' }, { id: 'm5', cat: 'man', val: 5, label: '五', sub: '萬', color: '#dc2626' }, { id: 'm6', cat: 'man', val: 6, label: '六', sub: '萬', color: '#dc2626' },
+            { id: 'm7', cat: 'man', val: 7, label: '七', sub: '萬', color: '#dc2626' }, { id: 'm8', cat: 'man', val: 8, label: '八', sub: '萬', color: '#dc2626' }, { id: 'm9', cat: 'man', val: 9, label: '九', sub: '萬', color: '#dc2626' },
+            { id: 'p1', cat: 'pin', val: 1 }, { id: 'p2', cat: 'pin', val: 2 }, { id: 'p3', cat: 'pin', val: 3 }, { id: 'p4', cat: 'pin', val: 4 }, { id: 'p5', cat: 'pin', val: 5 }, { id: 'p6', cat: 'pin', val: 6 }, { id: 'p7', cat: 'pin', val: 7 }, { id: 'p8', cat: 'pin', val: 8 }, { id: 'p9', cat: 'pin', val: 9 },
+            { id: 's1', cat: 'sou', val: 1 }, { id: 's2', cat: 'sou', val: 2 }, { id: 's3', cat: 'sou', val: 3 }, { id: 's4', cat: 'sou', val: 4 }, { id: 's5', cat: 'sou', val: 5 }, { id: 's6', cat: 'sou', val: 6 },
+            { id: 'wE', cat: 'wind', label: '東', color: '#1e3a8a' }, { id: 'wS', cat: 'wind', label: '南', color: '#1e3a8a' }, { id: 'wW', cat: 'wind', label: '西', color: '#1e3a8a' }, { id: 'wN', cat: 'wind', label: '北', color: '#1e3a8a' },
+            { id: 'dR', cat: 'dragon', label: '中', color: '#dc2626' }, { id: 'dG', cat: 'dragon', label: '發', color: '#15803d' }, { id: 'dB', cat: 'dragon', label: '白', color: '#1d4ed8' }
+        ];
+        function drawMahjongFace(ctx, type, x, y, w, h) {
+            ctx.save(); const cx = x + w / 2, cy = y + h / 2, brushFontFamily = '"Gungsuh", "궁서", "Nanum Brush Script", "Noto Serif KR", serif';
+            if (type.cat === 'man') {
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0, 0, 0, 0.22)'; ctx.shadowBlur = 1.8; ctx.shadowOffsetX = 0.8; ctx.shadowOffsetY = 1.2;
+                ctx.fillStyle = '#1c1917'; ctx.font = `900 ${Math.floor(h * 0.37)}px ${brushFontFamily}`; ctx.fillText(type.label, cx, y + h * 0.30);
+                ctx.shadowColor = 'rgba(185, 28, 28, 0.25)'; ctx.fillStyle = '#b91c1c'; ctx.font = `900 ${Math.floor(h * 0.40)}px ${brushFontFamily}`; ctx.fillText(type.sub, cx, y + h * 0.69);
+            } else if (type.cat === 'wind' || type.cat === 'dragon') {
+                if (type.id === 'dB') {
+                    const bw = w * 0.56, bh = h * 0.62; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = Math.max(2, w * 0.065); ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+                    ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1; ctx.strokeRect(cx - bw / 2 + 2, cy - bh / 2 + 2, bw - 4, bh - 4);
+                } else {
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0, 0, 0, 0.24)'; ctx.shadowBlur = 2.2; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1.5;
+                    ctx.fillStyle = type.color; ctx.font = `900 ${Math.floor(h * 0.58)}px ${brushFontFamily}`; ctx.fillText(type.label, cx, cy + 1);
+                }
+            } else if (type.cat === 'pin') { drawPinPattern(ctx, type.val, x, y, w, h); } else if (type.cat === 'sou') { drawSouPattern(ctx, type.val, x, y, w, h); }
+            ctx.restore();
+        }
+        function drawPinPattern(ctx, val, x, y, w, h) {
+            const drawCircle = (px, py, r, color) => { ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.beginPath(); ctx.arc(px, py, r * 0.32, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); };
+            const cx = x + w / 2, cy = y + h / 2; if (val === 1) { drawCircle(cx, cy, Math.min(w, h) * 0.28, '#dc2626'); return; }
+            const layouts = { 2:[[0.5,0.3,'#15803d'],[0.5,0.7,'#1d4ed8']], 3:[[0.3,0.25,'#1d4ed8'],[0.5,0.5,'#dc2626'],[0.7,0.75,'#15803d']], 4:[[0.33,0.3,'#1d4ed8'],[0.67,0.3,'#15803d'],[0.33,0.7,'#15803d'],[0.67,0.7,'#1d4ed8']], 5:[[0.3,0.27,'#1d4ed8'],[0.7,0.27,'#15803d'],[0.5,0.5,'#dc2626'],[0.3,0.73,'#15803d'],[0.7,0.73,'#1d4ed8']], 6:[[0.34,0.24,'#15803d'],[0.66,0.24,'#15803d'],[0.34,0.5,'#dc2626'],[0.66,0.5,'#dc2626'],[0.34,0.76,'#dc2626'],[0.66,0.76,'#dc2626']], 7:[[0.28,0.22,'#15803d'],[0.5,0.28,'#15803d'],[0.72,0.34,'#15803d'],[0.34,0.56,'#dc2626'],[0.66,0.56,'#dc2626'],[0.34,0.78,'#dc2626'],[0.66,0.78,'#dc2626']], 8:[[0.34,0.2,'#1d4ed8'],[0.66,0.2,'#1d4ed8'],[0.34,0.4,'#1d4ed8'],[0.66,0.4,'#1d4ed8'],[0.34,0.6,'#1d4ed8'],[0.66,0.6,'#1d4ed8'],[0.34,0.8,'#1d4ed8'],[0.66,0.8,'#1d4ed8']], 9:[[0.27,0.24,'#1d4ed8'],[0.5,0.24,'#1d4ed8'],[0.73,0.24,'#1d4ed8'],[0.27,0.5,'#dc2626'],[0.5,0.5,'#dc2626'],[0.73,0.5,'#dc2626'],[0.27,0.76,'#15803d'],[0.5,0.76,'#15803d'],[0.73,0.76,'#15803d']] };
+            const r = Math.min(w, h) * (val >= 7 ? 0.11 : 0.135); for (const [rx, ry, col] of layouts[val]) drawCircle(x + w * rx, y + h * ry, r, col);
+        }
+        function drawSouPattern(ctx, val, x, y, w, h) {
+            const drawStick = (sx, sy, sw, sh, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(sx - sw / 2, sy - sh / 2, sw, sh, 2); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - sw * 0.2, sy - 1, sw * 0.4, 2); };
+            if (val === 1) { const cx = x + w / 2, cy = y + h / 2; ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.24, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.11, 0, Math.PI * 2); ctx.fill(); return; }
+            const stickLayouts = { 2:[[0.5,0.32,'#1d4ed8'],[0.5,0.68,'#15803d']], 3:[[0.5,0.28,'#1d4ed8'],[0.33,0.68,'#15803d'],[0.67,0.68,'#15803d']], 4:[[0.34,0.32,'#1d4ed8'],[0.66,0.32,'#15803d'],[0.34,0.68,'#15803d'],[0.66,0.68,'#1d4ed8']], 5:[[0.3,0.32,'#15803d'],[0.7,0.32,'#1d4ed8'],[0.5,0.5,'#dc2626'],[0.3,0.68,'#1d4ed8'],[0.7,0.68,'#15803d']], 6:[[0.34,0.25,'#15803d'],[0.66,0.25,'#15803d'],[0.34,0.5,'#1d4ed8'],[0.66,0.5,'#1d4ed8'],[0.34,0.75,'#1d4ed8'],[0.66,0.75,'#1d4ed8']] };
+            const sw = w * 0.13, sh = h * (val >= 6 ? 0.19 : 0.24); for (const [rx, ry, col] of stickLayouts[val]) drawStick(x + w * rx, y + h * ry, sw, sh, col);
+        }
+        const STAGE_CONFIGS = [{ rows: 6, cols: 8, maxLayers: 1, totalTiles: 48, typeCount: 12 },{ rows: 6, cols: 9, maxLayers: 2, totalTiles: 66, typeCount: 15 },{ rows: 7, cols: 10, maxLayers: 2, totalTiles: 84, typeCount: 18 },{ rows: 7, cols: 11, maxLayers: 3, totalTiles: 102, typeCount: 21 },{ rows: 8, cols: 12, maxLayers: 3, totalTiles: 124, typeCount: 24 },{ rows: 8, cols: 12, maxLayers: 4, totalTiles: 144, typeCount: 28 }];
+        const DIFFICULTIES = [{ name: '초급', startStageOffset: 0, itemCount: 5, scoreMult: 1.0, desc: '초급: 단층(1층) 48타일 · 아이템 각 5개' },{ name: '하', startStageOffset: 1, itemCount: 4, scoreMult: 1.2, desc: '하: 2층 시작 66타일 · 아이템 각 4개' },{ name: '중', startStageOffset: 2, itemCount: 3, scoreMult: 1.5, desc: '중: 2층 확장 84타일 · 아이템 각 3개' },{ name: '상', startStageOffset: 3, itemCount: 2, scoreMult: 1.8, desc: '상: 3층 피라미드 102타일 · 아이템 각 2개' },{ name: '특', startStageOffset: 5, itemCount: 1, scoreMult: 2.2, desc: '특: 최고난도 4층 144타일 · 아이템 각 1개' }];
+        class ShisenShoGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas'); this.ctx = this.canvas.getContext('2d'); this.container = document.getElementById('boardContainer'); this.audio = new RetroMahjongAudio();
+                this.stageEl = document.getElementById('stageDisplay'); this.tilesLeftEl = document.getElementById('tilesLeftDisplay'); this.scoreEl = document.getElementById('scoreDisplay');
+                this.hintCountEl = document.getElementById('hintCount'); this.shuffleCountEl = document.getElementById('shuffleCount'); this.undoCountEl = document.getElementById('undoCount');
+                this.toastEl = document.getElementById('toastBanner'); this.overlayModal = document.getElementById('overlayModal'); this.modalSubTitle = document.getElementById('modalSubTitle');
+                this.modalTitle = document.getElementById('modalTitle'); this.modalDesc = document.getElementById('modalDesc'); this.modalActionBtn = document.getElementById('modalActionBtn');
+                this.diffBox = document.getElementById('difficultyBox'); this.diffHintText = document.getElementById('diffHintText');
+                this.difficultyIdx = 0; this.stage = 1; this.score = 0; this.rows = 6; this.cols = 8; this.tiles = []; this.selected = null; this.hintPair = null; this.activePath = null; this.particles = []; this.history = [];
+                this.items = { hint: 5, shuffle: 5, undo: 5 }; this.metrics = { offsetX: 0, offsetY: 0, tileW: 50, tileH: 64 }; this.isStarted = false;
+                this.bindEvents(); this.handleResize();
+            }
+            setDifficulty(idx) {
+                this.difficultyIdx = idx; this.diffHintText.textContent = DIFFICULTIES[idx].desc;
+                document.querySelectorAll('.mj-diff-btn').forEach((btn, i) => { btn.className = i === idx ? 'mj-diff-btn py-2 rounded-lg text-xs font-black border transition-all bg-amber-500 text-amber-950 border-amber-300 shadow' : 'mj-diff-btn py-2 rounded-lg text-xs font-bold border transition-all bg-amber-900/70 text-amber-200 border-amber-700 hover:bg-amber-800'; });
+            }
+            bindEvents() {
+                window.addEventListener('resize', () => this.handleResize());
+                document.querySelectorAll('.mj-diff-btn').forEach(btn => btn.addEventListener('click', () => { this.audio.sfxSelect(); this.setDifficulty(parseInt(btn.dataset.diff, 10)); }));
+                this.canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.isStarted) return; const rect = this.canvas.getBoundingClientRect(); this.handleBoardTap(e.clientX - rect.left, e.clientY - rect.top); });
+                document.getElementById('bgmToggleBtn').addEventListener('click', () => { const on = this.audio.toggleBGM(); const label = document.getElementById('bgmStatusText'); label.textContent = on ? 'ON' : 'OFF'; label.className = on ? 'text-emerald-400' : 'text-zinc-400'; });
+                document.getElementById('sfxToggleBtn').addEventListener('click', () => { const on = this.audio.toggleSFX(); const label = document.getElementById('sfxStatusText'); label.textContent = on ? 'ON' : 'OFF'; label.className = on ? 'text-emerald-400' : 'text-zinc-400'; });
+                document.getElementById('restartBtn').addEventListener('click', () => { this.isStarted = false; this.modalSubTitle.textContent = 'SELECT DIFFICULTY'; this.modalTitle.textContent = '난이도 선택 & 새 게임'; this.modalDesc.innerHTML = '원하시는 난이도를 선택한 뒤 시작 버튼을 눌러주세요.'; this.modalActionBtn.textContent = '게임 시작하기 ▶'; this.diffBox.classList.remove('hidden'); this.overlayModal.classList.remove('hidden'); });
+                document.getElementById('hintBtn').addEventListener('click', () => this.useHint());
+                document.getElementById('shuffleBtn').addEventListener('click', () => this.useShuffle());
+                document.getElementById('undoBtn').addEventListener('click', () => this.useUndo());
+                this.modalActionBtn.addEventListener('click', () => {
+                    this.audio.unlock(); const diff = DIFFICULTIES[this.difficultyIdx];
+                    if (!this.isStarted) { this.isStarted = true; this.stage = 1; this.score = 0; this.items = { hint: diff.itemCount, shuffle: diff.itemCount, undo: diff.itemCount }; this.setupStage(1); this.audio.startBGM(); this.startRenderLoop(); }
+                    else { this.stage++; this.items.hint = Math.min(5, this.items.hint + 1); this.items.shuffle = Math.min(5, this.items.shuffle + 1); this.items.undo = Math.min(5, this.items.undo + 1); this.setupStage(this.stage); }
+                    this.diffBox.classList.add('hidden'); this.overlayModal.classList.add('hidden');
+                });
+            }
+            handleResize() { const rect = this.container.getBoundingClientRect(); if (!rect.width || !rect.height) return; const dpr = Math.min(window.devicePixelRatio || 1, 2); this.canvas.width = rect.width * dpr; this.canvas.height = rect.height * dpr; this.canvas.style.width = `${rect.width}px`; this.canvas.style.height = `${rect.height}px`; this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); this.computeBoardMetrics(rect.width, rect.height); this.render(); }
+            computeBoardMetrics(viewW, viewH) { const padCols = this.cols + 1.6, padRows = this.rows + 1.6; let tileW = Math.min(viewW / padCols, (viewH / padRows) / 1.28), tileH = tileW * 1.28; this.metrics = { offsetX: (viewW - tileW * this.cols) / 2, offsetY: (viewH - tileH * this.rows) / 2, tileW, tileH }; }
+            setupStage(stageNum) {
+                const diff = DIFFICULTIES[this.difficultyIdx]; const cfg = STAGE_CONFIGS[Math.min(stageNum + diff.startStageOffset - 1, STAGE_CONFIGS.length - 1)];
+                this.rows = cfg.rows; this.cols = cfg.cols;
+                const slots = this.buildOverlappedSlots(this.rows, this.cols, cfg.maxLayers, cfg.totalTiles);
+                const pairCount = slots.length / 2, availableTypes = MAHJONG_TYPES.slice(0, cfg.typeCount), deck = [];
+                for (let i = 0; i < pairCount; i++) { const t = availableTypes[i % availableTypes.length]; deck.push(t, t); }
+                this.shuffleArray(deck);
+                this.tiles = slots.map((slot, i) => ({ id: i, r: slot.r, c: slot.c, layer: slot.layer, type: deck[i] }));
+                this.selected = null; this.hintPair = null; this.activePath = null; this.history = [];
+                this.handleResize(); this.ensurePlayableMove(true); this.updateHUD();
+            }
+            buildOverlappedSlots(rows, cols, maxLayers, targetTotal) {
+                const layerCoords = [], base = [];
+                for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) base.push({ r, c, layer: 0 });
+                if (base.length > targetTotal) { base.sort((a, b) => (Math.min(b.r, rows - 1 - b.r) + Math.min(b.c, cols - 1 - b.c)) - (Math.min(a.r, rows - 1 - a.r) + Math.min(a.c, cols - 1 - a.c))); base.length = targetTotal; }
+                layerCoords.push(base); let currentTotal = base.length;
+                for (let l = 1; l < maxLayers; l++) {
+                    const prevLayer = layerCoords[l - 1], prevSet = new Set(prevLayer.map(p => `${p.r},${p.c}`)), candidates = [];
+                    for (const p of prevLayer) { const hasRight = prevSet.has(`${p.r},${p.c + 1}`), hasDown = prevSet.has(`${p.r + 1},${p.c}`); if (hasRight) candidates.push({ r: hasDown ? p.r + 0.5 : p.r, c: p.c + 0.5, layer: l }); }
+                    const centerR = (rows - 1) / 2, centerC = (cols - 1) / 2; candidates.sort((a, b) => Math.hypot(a.r - centerR, a.c - centerC) - Math.hypot(b.r - centerR, b.c - centerC));
+                    const chosen = [];
+                    for (const cand of candidates) { if (currentTotal >= targetTotal) break; if (!chosen.some(ex => Math.abs(ex.r - cand.r) < 0.99 && Math.abs(ex.c - cand.c) < 0.99)) { chosen.push(cand); currentTotal++; } }
+                    if (chosen.length === 0) break; layerCoords.push(chosen);
+                }
+                const allSlots = layerCoords.flat(); if (allSlots.length % 2 !== 0) allSlots.pop(); return allSlots;
+            }
+            isTileCovered(tile) { return this.tiles.some(other => other.layer > tile.layer && Math.abs(other.r - tile.r) < 0.95 && Math.abs(other.c - tile.c) < 0.95); }
+            getFreeTiles() { return this.tiles.filter(t => !this.isTileCovered(t)); }
+            findConnectPath(tile1, tile2) {
+                if (!tile1 || !tile2 || tile1.id === tile2.id || tile1.type.id !== tile2.type.id || this.isTileCovered(tile1) || this.isTileCovered(tile2)) return null;
+                const H = this.rows * 2 + 4, W = this.cols * 2 + 4, maxLayerGrid = Array.from({ length: H }, () => Array(W).fill(-1));
+                for (const t of this.tiles) { if (t.id === tile1.id || t.id === tile2.id) continue; const r0 = Math.round(t.r * 2) + 2, c0 = Math.round(t.c * 2) + 2; for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) if (t.layer > maxLayerGrid[r0 + dr][c0 + dc]) maxLayerGrid[r0 + dr][c0 + dc] = t.layer; }
+                const sr = Math.round(tile1.r * 2) + 3, sc = Math.round(tile1.c * 2) + 3, tr = Math.round(tile2.r * 2) + 3, tc = Math.round(tile2.c * 2) + 3, maxEndpointLayer = Math.max(tile1.layer, tile2.layer);
+                const isPassable = (rr, cc, currentWalkLayer) => { if (rr === tr && cc === tc) return true; if (rr < 0 || rr >= H || cc < 0 || cc >= W) return false; const cellLayer = maxLayerGrid[rr][cc]; return cellLayer === -1 || cellLayer < currentWalkLayer; };
+                const dr = [-1, 0, 1, 0], dc = [0, 1, 0, -1], visited = Array.from({ length: H }, () => Array.from({ length: W }, () => Array.from({ length: 4 }, () => [99, 99]))), queue = [];
+                const startElevated = tile1.layer > tile2.layer ? 1 : 0, startWalkLayer = startElevated ? tile1.layer : Math.min(tile1.layer, tile2.layer);
+                for (let d = 0; d < 4; d++) { visited[sr][sc][d][startElevated] = 0; queue.push({ r: sr, c: sc, dir: d, turns: 0, elevated: startElevated, walkLayer: startWalkLayer, path: [{ r: tile1.r + 0.5, c: tile1.c + 0.5 }] }); }
+                while (queue.length > 0) {
+                    const cur = queue.shift();
+                    for (let nd = 0; nd < 4; nd++) {
+                        if ((cur.dir + 2) % 4 === nd) continue; const nextTurns = cur.turns + (cur.dir === nd ? 0 : 1); if (nextTurns > 2) continue;
+                        const nr = cur.r + dr[nd], nc = cur.c + dc[nd], candidateWalkLayers = [cur.walkLayer]; if (maxEndpointLayer > cur.walkLayer) candidateWalkLayers.push(maxEndpointLayer);
+                        for (const wLayer of candidateWalkLayers) {
+                            if (!isPassable(nr, nc, wLayer)) continue;
+                            const cellLayer = (nr >= 0 && nr < H && nc >= 0 && nc < W) ? maxLayerGrid[nr][nc] : -1;
+                            const nextWalkLayer = (cellLayer === -1 && tile2.layer <= tile1.layer) ? Math.min(tile1.layer, tile2.layer) : wLayer;
+                            const nextElevated = nextWalkLayer > Math.min(tile1.layer, tile2.layer) ? 1 : 0;
+                            if (visited[nr][nc][nd][nextElevated] <= nextTurns) continue; visited[nr][nc][nd][nextElevated] = nextTurns;
+                            const nextPath = [...cur.path, { r: (nr - 2) / 2, c: (nc - 2) / 2 }]; if (nr === tr && nc === tc) return this.simplifyPath(nextPath);
+                            queue.push({ r: nr, c: nc, dir: nd, turns: nextTurns, elevated: nextElevated, walkLayer: nextWalkLayer, path: nextPath });
+                        }
+                    }
+                }
+                return null;
+            }
+            simplifyPath(pts) { if (pts.length <= 2) return pts; const res = [pts[0]]; for (let i = 1; i < pts.length - 1; i++) { const prev = res[res.length - 1], curr = pts[i], next = pts[i + 1]; if (!(Math.abs(prev.r - curr.r) < 0.01 && Math.abs(curr.r - next.r) < 0.01) && !(Math.abs(prev.c - curr.c) < 0.01 && Math.abs(curr.c - next.c) < 0.01)) res.push(curr); } res.push(pts[pts.length - 1]); return res; }
+            findAllValidPairs() { const freeTiles = this.getFreeTiles(), pairs = []; for (let i = 0; i < freeTiles.length; i++) for (let j = i + 1; j < freeTiles.length; j++) if (freeTiles[i].type.id === freeTiles[j].type.id && this.findConnectPath(freeTiles[i], freeTiles[j])) pairs.push([freeTiles[i], freeTiles[j]]); return pairs; }
+            ensurePlayableMove(silent = false) { if (this.tiles.length === 0) return; let attempts = 0; while (this.findAllValidPairs().length === 0 && attempts < 40) { this.shuffleVisibleAndHiddenTiles(); attempts++; } if (attempts > 0 && !silent) this.showToast('🔀 더 이상 연결할 패가 없어 자동으로 패를 섞었습니다!'); }
+            shuffleVisibleAndHiddenTiles() { const allTypes = this.tiles.map(t => t.type); this.shuffleArray(allTypes); this.tiles.forEach((t, idx) => { t.type = allTypes[idx]; }); }
+            getTileScreenRect(tile) { const { offsetX, offsetY, tileW, tileH } = this.metrics, pad = Math.max(2, tileW * 0.05), layerLiftX = tile.layer * Math.min(5, tileW * 0.09), layerLiftY = tile.layer * Math.min(6, tileH * 0.09); return { x: offsetX + tile.c * tileW - layerLiftX + pad, y: offsetY + tile.r * tileH - layerLiftY + pad, w: tileW - pad * 2, h: tileH - pad * 2 }; }
+            handleBoardTap(x, y) {
+                this.audio.unlock(); const sortedForHit = [...this.tiles].sort((a, b) => (b.layer - a.layer) || (b.r - a.r) || (b.c - a.c)); let hitTile = null;
+                for (const t of sortedForHit) { const rect = this.getTileScreenRect(t); if (x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) { hitTile = t; break; } }
+                if (!hitTile) { this.selected = null; this.render(); return; }
+                if (this.isTileCovered(hitTile)) { this.audio.sfxBlocked(); this.showToast('위층에 겹쳐 올라간 패를 먼저 제거해야 합니다!'); return; }
+                this.hintPair = null;
+                if (!this.selected) { this.selected = hitTile; this.audio.sfxSelect(); this.render(); return; }
+                if (this.selected.id === hitTile.id) { this.selected = null; this.audio.sfxSelect(); this.render(); return; }
+                const path = this.findConnectPath(this.selected, hitTile);
+                if (path) this.matchPair(this.selected, hitTile, path); else { this.selected = hitTile; this.audio.sfxMismatch(); this.render(); }
+            }
+            matchPair(t1, t2, path) {
+                const diff = DIFFICULTIES[this.difficultyIdx]; this.tiles = this.tiles.filter(t => t.id !== t1.id && t.id !== t2.id); this.history.push({ t1, t2 });
+                this.activePath = { points: path, alpha: 1.0 }; this.spawnMatchParticles(t1.r, t1.c); this.spawnMatchParticles(t2.r, t2.c);
+                this.selected = null; this.score += Math.round((100 + (t1.layer + t2.layer) * 35) * diff.scoreMult); this.audio.sfxMatch(); this.updateHUD();
+                if (this.tiles.length === 0) setTimeout(() => this.onStageClear(), 450); else this.ensurePlayableMove(false);
+            }
+            useHint() { if (this.items.hint <= 0) { this.showToast('힌트 아이템을 모두 사용했습니다.'); return; } const pairs = this.findAllValidPairs(); if (pairs.length === 0) { this.ensurePlayableMove(false); return; } this.items.hint--; this.hintPair = pairs[0]; this.selected = pairs[0][0]; this.audio.sfxItem(); this.updateHUD(); this.showToast('🔍 연결 가능한 짝을 표시했습니다!'); }
+            useShuffle() { if (this.items.shuffle <= 0) { this.showToast('패 섞기 아이템을 모두 사용했습니다.'); return; } this.items.shuffle--; this.selected = null; this.hintPair = null; this.shuffleVisibleAndHiddenTiles(); this.ensurePlayableMove(true); this.audio.sfxItem(); this.updateHUD(); this.showToast('🔀 모든 마작패를 새롭게 섞었습니다!'); }
+            useUndo() { if (this.items.undo <= 0) { this.showToast('되돌리기 아이템을 모두 사용했습니다.'); return; } if (this.history.length === 0) { this.showToast('되돌릴 이전 기록이 없습니다.'); return; } this.items.undo--; const last = this.history.pop(); this.tiles.push(last.t1, last.t2); this.selected = null; this.hintPair = null; this.audio.sfxItem(); this.updateHUD(); this.showToast('↩️ 직전에 제거한 짝을 복구했습니다.'); }
+            onStageClear() {
+                this.audio.sfxStageClear(); const diff = DIFFICULTIES[this.difficultyIdx], stageBonus = Math.round(this.stage * 500 * diff.scoreMult); this.score += stageBonus; this.updateHUD();
+                this.modalSubTitle.textContent = `STAGE ${String(this.stage).padStart(2, '0')} CLEAR!`; this.modalTitle.textContent = `스테이지 ${this.stage} 클리어!`;
+                this.modalDesc.innerHTML = `축하합니다! 모든 마작패의 짝을 맞추셨습니다.<br>• 스테이지 보너스: <strong class="text-amber-300">+${stageBonus}점</strong><br>• 모든 아이템이 <strong class="text-emerald-400">+1개씩</strong> 보충됩니다!`;
+                this.modalActionBtn.textContent = `스테이지 ${this.stage + 1} 도전하기 ▶`; this.diffBox.classList.add('hidden'); this.overlayModal.classList.remove('hidden');
+            }
+            draw3DMahjongTile(ctx, x, y, w, h, radius, options = {}) {
+                const { isHiddenLayer = false, layerIndex = 0, isSelected = false, isHinted = false, tileType = null } = options;
+                const depthX = Math.max(2.5, w * 0.085), depthY = Math.max(3.5, h * 0.085);
+                ctx.fillStyle = layerIndex > 0 ? 'rgba(0, 0, 0, 0.56)' : 'rgba(0, 0, 0, 0.42)'; ctx.beginPath(); ctx.roundRect(x + depthX + 1.5 + layerIndex * 1.2, y + depthY + 2.5 + layerIndex * 1.5, w, h, radius); ctx.fill();
+                const backGrad = ctx.createLinearGradient(x, y, x + w + depthX, y + h + depthY);
+                if (isHiddenLayer) { backGrad.addColorStop(0, layerIndex % 2 === 0 ? '#064e3b' : '#065f46'); backGrad.addColorStop(1, '#022c22'); } else { backGrad.addColorStop(0, '#059669'); backGrad.addColorStop(1, '#064e3b'); }
+                ctx.fillStyle = backGrad; ctx.beginPath(); ctx.roundRect(x + depthX, y + depthY, w, h, radius); ctx.fill(); ctx.strokeStyle = '#022c22'; ctx.lineWidth = 1; ctx.stroke();
+                ctx.fillStyle = isHiddenLayer ? '#78716c' : '#d6d3d1'; ctx.beginPath(); ctx.roundRect(x + depthX * 0.52, y + depthY * 0.52, w, h, radius); ctx.fill();
+                if (isHiddenLayer) {
+                    const hiddenTopGrad = ctx.createLinearGradient(x, y, x + w, y + h); hiddenTopGrad.addColorStop(0, '#047857'); hiddenTopGrad.addColorStop(1, '#065f46');
+                    ctx.fillStyle = hiddenTopGrad; ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill(); ctx.strokeStyle = 'rgba(167, 243, 208, 0.25)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(x + 3, y + 3, w - 6, h - 6, Math.max(2, radius - 2)); ctx.stroke(); return;
+                }
+                const faceGrad = ctx.createLinearGradient(x, y, x, y + h);
+                if (isSelected) { faceGrad.addColorStop(0, '#fef9c3'); faceGrad.addColorStop(1, '#fde047'); } else if (isHinted) { faceGrad.addColorStop(0, '#dcfce7'); faceGrad.addColorStop(1, '#86efac'); } else { faceGrad.addColorStop(0, '#ffffff'); faceGrad.addColorStop(0.75, '#fefce8'); faceGrad.addColorStop(1, '#f5f5f4'); }
+                ctx.fillStyle = faceGrad; ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
+                ctx.strokeStyle = isSelected ? '#ef4444' : (isHinted ? '#16a34a' : '#e7e5e4'); ctx.lineWidth = isSelected || isHinted ? 2.8 : 1.3; ctx.stroke();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, Math.max(2, radius - 1)); ctx.stroke();
+                if (tileType) drawMahjongFace(ctx, tileType, x, y, w, h);
+            }
+            render() {
+                const ctx = this.ctx, rect = this.container.getBoundingClientRect(); ctx.clearRect(0, 0, rect.width, rect.height); if (!this.tiles.length) return;
+                const { offsetX, offsetY, tileW, tileH } = this.metrics, radius = Math.max(5, tileW * 0.13);
+                const renderOrder = [...this.tiles].sort((a, b) => (a.layer - b.layer) || (a.r - b.r) || (a.c - b.c));
+                for (const tile of renderOrder) { const tr = this.getTileScreenRect(tile); this.draw3DMahjongTile(ctx, tr.x, tr.y, tr.w, tr.h, radius, { isHiddenLayer: this.isTileCovered(tile), layerIndex: tile.layer, isSelected: this.selected && this.selected.id === tile.id, isHinted: this.hintPair && this.hintPair.some(h => h.id === tile.id), tileType: tile.type }); }
+                if (this.activePath && this.activePath.points.length >= 2) { ctx.save(); ctx.globalAlpha = Math.max(0, this.activePath.alpha); ctx.strokeStyle = '#fde047'; ctx.lineWidth = Math.max(4, tileW * 0.1); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 12; ctx.beginPath(); this.activePath.points.forEach((pt, idx) => { const px = offsetX + pt.c * tileW, py = offsetY + pt.r * tileH; if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }); ctx.stroke(); ctx.restore(); }
+                for (const p of this.particles) { ctx.save(); ctx.globalAlpha = Math.max(0, p.alpha); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); ctx.restore(); }
+            }
+            spawnMatchParticles(r, c) { const { offsetX, offsetY, tileW, tileH } = this.metrics, cx = offsetX + (c + 0.5) * tileW, cy = offsetY + (r + 0.5) * tileH, colors = ['#fde047', '#34d399', '#ffffff', '#fbbf24']; for (let i = 0; i < 14; i++) { const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.3, speed = 1.5 + Math.random() * 3.0; this.particles.push({ x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, size: 3 + Math.random() * 3.5, color: colors[i % colors.length], alpha: 1.0 }); } }
+            startRenderLoop() { if (this._loopRunning) return; this._loopRunning = true; const tick = () => { if (this.activePath) { this.activePath.alpha -= 0.045; if (this.activePath.alpha <= 0) this.activePath = null; } for (let i = this.particles.length - 1; i >= 0; i--) { const p = this.particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.alpha -= 0.03; if (p.alpha <= 0) this.particles.splice(i, 1); } this.render(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+            updateHUD() { this.stageEl.textContent = String(this.stage).padStart(2, '0'); this.tilesLeftEl.textContent = String(this.tiles.length).padStart(2, '0'); this.scoreEl.textContent = String(this.score).padStart(5, '0'); this.hintCountEl.textContent = this.items.hint; this.shuffleCountEl.textContent = this.items.shuffle; this.undoCountEl.textContent = this.items.undo; document.getElementById('hintBtn').disabled = this.items.hint <= 0; document.getElementById('shuffleBtn').disabled = this.items.shuffle <= 0; document.getElementById('undoBtn').disabled = this.items.undo <= 0 || this.history.length === 0; }
+            showToast(msg) { this.toastEl.textContent = msg; this.toastEl.style.opacity = '1'; clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { this.toastEl.style.opacity = '0'; }, 2200); }
+            shuffleArray(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } }
+        }
+        window.addEventListener('DOMContentLoaded', () => { window.shisenGame = new ShisenShoGame(); });
+    </script>
+</body>
+</html>
